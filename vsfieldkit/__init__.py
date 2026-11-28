@@ -1,12 +1,12 @@
 from vsfieldkit.deinterlacing import (bob, resample_as_progressive,
                                       upsample_as_progressive)
-from vsfieldkit.interlacing import telecine, weave_fields
+from vsfieldkit.interlacing import interlace, telecine, weave_fields
 from vsfieldkit.output import output_frame_inferred_y4m
 from vsfieldkit.repair import fill_analog_frame_ends
 from vsfieldkit.scanning import scan_interlaced
 from vsfieldkit.types import (ChromaSubsampleScanning, Factor, FormatSpecifier,
-                              InterlacedScanPostProcessor, PulldownPattern,
-                              Resizer)
+                              InterlacedScanPostProcessor, InterlacingFilter,
+                              PulldownPattern, Resizer, VerticalTemporalKernel)
 from vsfieldkit.util import (annotate_bobbed_fields, assume_bff,
                              assume_progressive, assume_tff, double,
                              group_by_combed, group_by_field_order)

@@ -14,6 +14,7 @@ Included functions:
 (requires FillBorders and either ContinuityFixer or EdgeFixer plugins)  
 `vsfieldkit.group_by_combed(clip)`  
 `vsfieldkit.group_by_field_order(clip)`  
+`vsfieldkit.interlace(clip)`  
 `vsfieldkit.resample_as_progressive(clip)`  
 `vsfieldkit.scan_interlaced(clip)`  
 `vsfieldkit.telecine(clip)`  

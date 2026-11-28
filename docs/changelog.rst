@@ -1,5 +1,44 @@
 Changelog
 =========
+Unreleased
+----------
+New Features
+^^^^^^^^^^^^
+* :py:func:`vsfieldkit.interlace` converts field-rate progressive video
+  (e.g. 1080p50) to interlaced video (e.g. 1080i25), optionally prefiltering
+  to reduce interlace twitter and aliasing.
+* Prefilters for :py:func:`vsfieldkit.interlace` and a new ``prefilter``
+  option of :py:func:`vsfieldkit.telecine`:
+
+  * :py:attr:`vsfieldkit.InterlacingFilter.WHP315`, a vertical-temporal
+    anti-alias filter following BBC R&D White Paper WHP 315.
+  * :py:attr:`vsfieldkit.InterlacingFilter.CAMERA`, the two-line average
+    commonly used by cameras.
+  * :py:attr:`vsfieldkit.InterlacingFilter.HHI`, the Heinrich Hertz
+    Institute's 11-tap vertical low-pass filter.
+  * :py:attr:`vsfieldkit.InterlacingFilter.WESTON`, a 9-line by 3-frame
+    vertical-temporal filter derived from Martin Weston's BBC interpolator.
+  * Custom vertical-temporal kernels
+    (:py:class:`vsfieldkit.VerticalTemporalKernel`).
+
+Fixes
+^^^^^
+* :py:func:`vsfieldkit.telecine` with ``fpsnum`` no longer fails on the last
+  frame when the new duration rounds up past the end of the original clip.
+* :py:func:`vsfieldkit.telecine` with ``fpsnum`` now honors ``dither_type``
+  and ``pre_subsample_fields`` when converting back to the original format.
+  It was converting with the subsampling kernel and default dithering first.
+* :py:func:`vsfieldkit.telecine` now ignores any ``_FieldBased`` property on
+  the progressive input frames instead of letting it alter chroma upsampling.
+* :py:func:`vsfieldkit.telecine` raises a clear error up front for vertically
+  subsampled clips that can't be interlaced (a height that isn't a multiple
+  of 4, or more than 2x vertical chroma subsampling), instead of failing in
+  resize when frames are requested.
+* :py:func:`vsfieldkit.telecine` with ``pulldown_pattern`` no longer fails on
+  the last frame when the clip ends partway through the pattern on an
+  unpaired field (e.g. 10 frames with ``2:3:2:3``). The unpaired field is
+  dropped.
+
 2.1.0
 -----
 * :py:func:`vsfieldkit.prepare_nnedi3_chroma_upsampler` can now use the znedi3

@@ -31,6 +31,29 @@ intersphinx_mapping = {
 autodoc_mock_imports = ['vapoursynth']
 autodoc_typehints = 'description'
 
+# Type aliases have no __doc__, so autodoc finds their docstrings by parsing
+# the source of the module named in the directive. They're documented under
+# the top-level vsfieldkit package, which only re-imports them from
+# vsfieldkit.types, so seed autodoc's cached analysis of the package with the
+# docstrings written there. Source files are analyzed directly rather than by
+# module name, which would import vsfieldkit (and VapourSynth) right here.
+from sphinx.pycode import ModuleAnalyzer  # noqa: E402
+
+_package_dir = os.path.abspath(os.path.join('..', 'vsfieldkit'))
+_package_analysis = ModuleAnalyzer.for_file(
+    os.path.join(_package_dir, '__init__.py'),
+    'vsfieldkit'
+)
+_types_analysis = ModuleAnalyzer.for_file(
+    os.path.join(_package_dir, 'types.py'),
+    'vsfieldkit.types'
+)
+_package_analysis.find_attr_docs()
+for (_namespace, _name), _doc in _types_analysis.find_attr_docs().items():
+    if _namespace == '':
+        _package_analysis.attr_docs.setdefault((_namespace, _name), _doc)
+ModuleAnalyzer.cache['module', 'vsfieldkit'] = _package_analysis
+
 # -- Options for HTML output -------------------------------------------------
 
 html_theme = 'piccolo_theme'

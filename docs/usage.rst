@@ -303,6 +303,85 @@ Interlacing
     :py:func:`vsfieldkit.output_frame_inferred_y4m` to have the script itself
     produce output with interlace-aware metadata.
 
+.. function:: vsfieldkit.interlace( \
+        clip, \
+        *, \
+        tff, \
+        prefilter=None, \
+        subsampling_kernel=resample_chroma_with_spline36, \
+        upsampling_kernel=resample_chroma_with_spline36, \
+        dither_type='random' \
+    ) -> VideoNode
+
+    Interlaces a progressive clip whose frame rate is the desired field rate,
+    such as 1080p50 to 1080i25 or 480p59.94 to 480i29.97. Each interlaced
+    frame takes its first field from one progressive frame and its second
+    field from the next, so 2N progressive frames become N interlaced frames
+    at half the frame rate. A trailing odd frame is dropped.
+
+    By default, alternate lines are simply discarded, which causes interlace
+    twitter and aliasing on fine vertical detail. For most uses, such as
+    producing interlaced video for broadcast or distribution, supply
+    ``prefilter=InterlacingFilter.WHP315`` to apply an anti-alias filter
+    first:
+
+    .. code-block:: python
+
+        interlaced = vsfieldkit.interlace(
+            clip,
+            tff=True,
+            prefilter=vsfieldkit.InterlacingFilter.WHP315
+        )
+
+    Do any scaling or color conversion before interlacing. Filtering only
+    uses VapourSynth's built-in ``std`` and ``resize`` plugins and works in
+    32-bit float internally.
+
+    :param VideoNode clip:
+        Progressive video to be interlaced. Must have an even height. Any
+        ``_FieldBased`` property on its frames is ignored.
+
+    :param bool tff:
+        Whether the top field is the first field from the frame to be
+        displayed during interlaced-aware playback. If False, the bottom
+        field is first.
+
+    :param prefilter:
+        A filter to apply to the progressive frames before their lines are
+        split into fields: a built-in :py:class:`~vsfieldkit.InterlacingFilter`
+        or a custom :py:class:`~vsfieldkit.VerticalTemporalKernel`. If
+        ``None`` (the default), lines are discarded with no filtering.
+    :type prefilter:
+        typing.Union[InterlacingFilter, VerticalTemporalKernel, None]
+
+    :param Resizer subsampling_kernel:
+        Used to restore vertical chroma subsampling (per field) after
+        interlacing, for formats like Y′CbCr 4:2:0.
+
+    :param Resizer upsampling_kernel:
+        Used to remove vertical chroma subsampling from the progressive
+        frames before they are interlaced.
+
+    .. note::
+        Without a ``prefilter``, or with a zero-phase one such as
+        ``InterlacingFilter.WHP315``, ``HHI`` or ``WESTON``, vertically
+        subsampled chroma is filtered (if at all) at its own resolution and
+        woven without any resampling, so neither kernel is used. This keeps
+        the static vertical chroma detail that interlaced Y′CbCr 4:2:0 can
+        carry across its two fields, which per-field resampling would lose.
+        Each field's chroma keeps the original ``_ChromaLocation``, following
+        VapourSynth's (zimg's) siting convention for interlaced 4:2:0. The
+        kernels are only used with prefilters that aren't zero phase, like
+        ``InterlacingFilter.CAMERA``, which would otherwise shift chroma
+        twice as far as luma.
+
+        Clips with vertical chroma subsampling need a height that is a
+        multiple of 4 to be interlaced.
+
+    :param str dither_type:
+        Dithering used when converting back from the internal format to
+        a lower bit depth.
+
 .. function:: vsfieldkit.telecine( \
         clip, \
         *, \
@@ -312,12 +391,13 @@ Interlacing
         fpsden=1, \
         interlace_progressive_chroma=True, \
         pre_subsample_fields=False, \
+        prefilter=None, \
         subsampling_kernel=resample_chroma_with_spline36, \
         upsampling_kernel=resample_chroma_with_spline36, \
         dither_type='random' \
     ) -> VideoNode
-    
-    Interlaces the given progressive clip by spreading its content over 
+
+    Interlaces the given progressive clip by spreading its content over
     interlaced fields according to a given interlaced frame rate or a given
     pull-down pattern.
     
@@ -389,6 +469,33 @@ Interlacing
         display upsamplers that might otherwise be susceptible to artifacts
         from chroma upsampling error (CUE) or interlaced chroma problem
         (ICP).
+
+    :param prefilter:
+        A filter to apply before lines are split into fields, as with
+        :py:func:`vsfieldkit.interlace`: a built-in
+        :py:class:`~vsfieldkit.InterlacingFilter` or a custom
+        :py:class:`~vsfieldkit.VerticalTemporalKernel`. The pulled-down
+        frames are filtered as the field-rate sequence they'll be displayed
+        as, which reduces interlace twitter on fine vertical detail when shown
+        on interlaced displays or through simple deinterlacers.
+
+        Vertical-temporal filters like ``InterlacingFilter.WHP315`` take a
+        little vertical detail from neighboring frames, which can leave faint
+        traces of moving edges across a change of film frame. A purely
+        vertical filter, like ``InterlacingFilter.HHI`` or a custom
+        single-frame kernel, avoids that.
+
+        As with :py:func:`vsfieldkit.interlace`, zero-phase filters process
+        vertically subsampled chroma at its own resolution without
+        resampling.
+
+        Because every field is filtered, inverse telecine can no longer
+        recover the original frames losslessly, and this can't be combined
+        with ``interlace_progressive_chroma=False``. It also can't be combined
+        with ``pre_subsample_fields``, as filtering would make the fields'
+        crushed chroma differ again. Defaults to ``None``.
+    :type prefilter:
+        typing.Union[InterlacingFilter, VerticalTemporalKernel, None]
 
     .. note::
         The word *telecine* is often ascribed to the process of scanning
@@ -609,6 +716,10 @@ Types
     :members:
     :undoc-members:
 
+.. autoclass:: vsfieldkit.InterlacingFilter
+    :members:
+    :undoc-members:
+
 .. autoclass:: vsfieldkit.PulldownPattern
     :members:
     :undoc-members:
@@ -616,6 +727,8 @@ Types
 .. autoclass:: vsfieldkit.Factor
 
 .. autoclass:: vsfieldkit.Resizer
+
+.. autoclass:: vsfieldkit.VerticalTemporalKernel
 
 Resampling Kernels
 ------------------
