@@ -153,8 +153,6 @@ Deinterlacing
         decay_factor=None, \
         decay_base=None, \
         dither_type='random', \
-        post_processing=(), \
-        post_processing_blend_kernel=core.resize.Spline36, \
     ) -> VideoNode
 
     Returns a new clip where interlaced fields from the original clip are
@@ -242,15 +240,6 @@ Deinterlacing
         returned to an original depth of less than 16 bits per plane, this
         dithering method will be used to avoid banding and other unnatural
         artifacts caused by rounding colors to the nearest integer.
-
-    :param Sequence[InterlacedScanPostProcessor] post_processing:
-        Post-processing steps to run on the frames resulting from interlaced
-        scanning. At the moment, only
-        :py:attr:`~vsfieldkit.InterlacedScanPostProcessor.BLEND_VERTICALLY` is
-        available.
-
-        Enumerations are available on the vsfieldkit top level module and the
-        :py:class:`~vsfieldkit.InterlacedScanPostProcessor` enum.
 
 .. function:: vsfieldkit.upsample_as_progressive(clip, \
         upsample_horizontally=False, \
@@ -1065,10 +1054,6 @@ Types
 ^^^^^
 
 .. autoclass:: vsfieldkit.ChromaSubsampleScanning
-    :members:
-    :undoc-members:
-
-.. autoclass:: vsfieldkit.InterlacedScanPostProcessor
     :members:
     :undoc-members:
 
