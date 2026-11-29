@@ -20,6 +20,18 @@ New Features
     vertical-temporal filter derived from Martin Weston's BBC interpolator.
   * Custom vertical-temporal kernels
     (:py:class:`vsfieldkit.VerticalTemporalKernel`).
+* New DV functions, with internals in the new ``vsfieldkit.dv`` package:
+
+  * :py:func:`vsfieldkit.annotate_dv_metadata` decorates frames from source
+    plugins with properties from the DV file's metadata packs: time code, user
+    bits, recording date/time, source control flags, and camera settings.
+  * :py:func:`vsfieldkit.invert_dv_telecine` restores progressive frames from
+    24p and 24pA camcorder footage using the cadence DV camcorders lock to time
+    code, without field matching.
+  * :py:func:`vsfieldkit.detect_dv_pulldown` tells 24p (2:3:2:3) from 24pA
+    (2:3:3:2) footage by where the camcorder used field DCT coding.
+  * :py:func:`vsfieldkit.resample_pal_dv_chroma` resamples PAL DV's staggered,
+    field-sampled 4:2:0 chroma to conventionally sited Y′CbCr.
 
 Fixes
 ^^^^^

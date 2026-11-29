@@ -584,6 +584,360 @@ Repair
         As of fillborders v2, possible values are ``"fillmargins"``,
         ``"mirror"``, and ``"repeat"``.
 
+DV
+^^
+Functions for Digital Video (DV and DVCAM) as defined by IEC 61834. The DV
+codec subsamples chroma per field and records rich per-frame metadata
+alongside the picture, both of which typical source plugins ignore.
+
+When reading metadata, frames with the two-channel 50 Mb/s structure of
+SMPTE ST 314 (DVCPRO 50) are also recognized, but DVCPRO formats are
+otherwise untested.
+
+.. function:: vsfieldkit.annotate_dv_metadata( \
+        clip, \
+        dv_path, \
+        *, \
+        strict=False, \
+        colorimetry=True \
+    ) -> VideoNode
+
+    Returns the clip with frame properties describing the DV metadata recorded
+    in the DIF stream of the corresponding frame of a DV file: time code, time
+    code user bits, recording date and time, video source and source control
+    flags, and camera settings.
+
+    The clip is expected to be a frame-accurate decode of ``dv_path``, as
+    produced by source plugins like BestSource or FFMS2. Metadata is read
+    lazily as frames are requested. Only the locations of frames are found
+    up front, which for DV-AVI means reading every chunk header of the file
+    (about a second for a 13 GB file on a local disk) and for QuickTime
+    reading the track's sample tables.
+
+    .. code-block:: python
+        :caption: Example
+
+        clip = core.bs.VideoSource('tape.avi')
+        clip = vsfieldkit.annotate_dv_metadata(clip, 'tape.avi')
+
+    Properties are prefixed with ``DV``. Those that aren't recorded for a
+    frame are left unset. Some notable ones:
+
+    ``DVTimecode`` (``str``), ``DVTimecodeFrames`` (``int``), ``DVDropFrame``
+        Title time code from the subcode area, rendered as ``HH:MM:SS:FF``
+        or ``HH:MM:SS;FF`` for drop-frame. Drop frame only exists in 60-field
+        systems, so ``DVDropFrame`` is only set when the system is known from
+        the VAUX source pack. Without it, the time code is rendered
+        non-drop-frame.
+
+    ``DVTimecodeDiscontinuity``, ``DVTimecodeColorFrame``
+        Flags recorded alongside the title time code. Which one is recorded
+        depends on whether the time code has user bits.
+        ``DVTimecodeDiscontinuity`` is ``1`` when a recording discontinuity
+        exists earlier on the tape. ``DVTimecodeColorFrame`` is the SMPTE/EBU
+        colour frame flag.
+
+    ``DVBinaryGroups``
+        The 8 title time code user bits groups as comma-separated values.
+
+    ``DVRecordingBinaryGroups``
+        The 8 user bits groups of the VAUX recording time as comma-separated
+        values.
+
+    ``DVAcquisitionRate``, ``DVPulldownSlot``, ``DVAdvancedPulldown``
+        24p-capable camcorders like the Panasonic AG-DVX100 series and Canon
+        XL2 use the VAUX recording time user bits to tag the acquisition rate
+        (24, 30, or 60) and, in 24p modes, each frame's slot (0-4) in the
+        pulldown cycle. This is a vendor convention rather than part of
+        IEC 61834. In 24p, ``DVAdvancedPulldown`` is ``1`` when the user bits
+        flag 24p Advanced (2:3:3:2) and ``0`` for 24p standard (2:3:2:3).
+        This flag has only been verified on the Panasonic AG-DVX100B. Other
+        24p camcorders may not set it, and would then report ``0`` for 24p
+        Advanced too. It isn't used by
+        :py:func:`vsfieldkit.detect_dv_pulldown`, which relies on the
+        compressed video instead.
+
+    ``DVRecordingDate``, ``DVRecordingTime``, ``DVRecordingTZOffset``, ``DVRecordingDST``
+        When the recording was made, per the camcorder's clock. The time zone
+        offset is in minutes from UTC, not including daylight saving time.
+
+    ``DVSource``, ``DVSystem``, ``DVColor``, ``DVTVChannel``, ``DVColorFrameID``
+        From the VAUX source pack. ``DVSystem`` is ``525/60``, ``625/50``,
+        ``1125/60`` or ``1250/50``.
+
+    ``DVDisplayMode``, ``DVInterlaced``, ``DVBothFields``, ``DVFirstField``, ``DVFrameChange``, ``DVStillField``, ``DVRecordingStart``, ``DVGenre``
+        From the VAUX source control pack.
+
+    ``DVIrisFStop``, ``DVIris``, ``DVAutoExposure``, ``DVAGCLevel``, ``DVWhiteBalance``, ``DVWhiteBalanceLighting``, ``DVFocusMode``, ``DVFocusPositionCM``
+        From the consumer camera 1 pack. ``DVIris`` is set instead of
+        ``DVIrisFStop`` for a closed iris or one under F1.0.
+
+    ``DVFocalLengthMM``, ``DVElectronicZoomFactor``, ``DVElectronicZoomEnabled``, ``DVImageStabilizer``, ``DVVerticalPanningSpeed``, ``DVHorizontalPanningSpeed``
+        From the consumer camera 2 pack. The focal length is the 35 mm film
+        equivalent. Panning speeds are in lines and pixels per field, negative
+        when opposite to the scanning direction. 30 and 124 stand for faster
+        than 29 lines and 122 pixels per field.
+
+    ``DVShutterSPD``, ``DVShutterSpeed``
+        Consumer shutter speed as a number of horizontal line periods and, for
+        525/60 and 625/50, in seconds.
+
+    Other camera packs (e.g. ``DVLensIrisFStop``, ``DVLensFocusPositionCM``, ``DVMasterGainDB``, ``DVGGamma``, ``DVKneePointMV``, ``DVCameraModel``)
+        Where recorded by the camcorder.
+
+    .. _dv-dct-block-properties:
+
+    ``DVFrameDCTBlocks``, ``DVFieldDCTBlocks``
+        How many of the frame's DCT blocks were coded in 8-8 (frame) mode and
+        in 2-4-8 (field) mode, excluding macroblocks flagged with errors.
+        Encoders choose field mode where a block's two fields differ, so this
+        reveals which frames mix fields from different moments without
+        decoding any pictures. Some encoders never use field mode.
+
+    :param VideoNode clip: Clip decoded from the DV file.
+
+    :param dv_path: Path to the DV file the clip was decoded from. It can be
+        raw DV/DIF, DV-AVI (type 1 or 2, including OpenDML and unfinalized
+        captures), or QuickTime with a DV video track. Fragmented QuickTime
+        files and edit lists aren't supported.
+
+        Point this at the camera-original file. Re-muxing tools may regenerate
+        the metadata; FFmpeg's ``dv`` muxer, for example, restarts the time
+        code at zero and replaces recording dates with 1970-01-01.
+
+    :param bool strict: When the DV file and clip have a different number of
+        frames, metadata is likely misaligned. If ``True``, this raises an
+        error. Otherwise, a warning is issued and metadata is applied
+        best-effort.
+
+    :param bool colorimetry: DV doesn't signal colorimetry, so source plugins
+        leave the ``_Matrix``, ``_Primaries``, and ``_Transfer`` properties
+        unspecified and the range unset. If ``True``, the values implied by
+        the DV system are filled in where the clip leaves them unset or
+        unspecified: ITU-R BT.601 Y′CbCr in limited range, with SMPTE ST 170
+        primaries for 525/60 systems or BT.470 System B/G primaries for 625/50
+        systems.
+
+.. function:: vsfieldkit.invert_dv_telecine( \
+        clip, \
+        *, \
+        pulldown_pattern=None, \
+        cycle_position=None, \
+        tff=None \
+    ) -> VideoNode
+
+    Restores the original progressive frames from interlaced DV recorded by a
+    camcorder in a pulled-down progressive mode, such as 24p (2:3:2:3) or 24p
+    Advanced (2:3:3:2) over 60i.
+
+    Unlike field-matching inverse telecine, no picture analysis is done. DV
+    camcorders lock the pulldown cadence to time code, with the first frame of
+    each cycle on non-drop-frame time codes ending in 0 or 5, and some also
+    record each frame's position in the cycle in the user bits of their VAUX
+    recording time.
+    Given the cycle position of the first frame, the pattern alone determines
+    which fields belong together.
+
+    Where an original frame's fields share an interlaced frame, that frame is
+    passed through as-is, even if one of its fields is a repeat. Camcorders
+    code these frames as progressive pairs. Other original frames are woven
+    from the two interlaced frames they span. With 2:3:3:2, every original
+    frame is passed through intact and every split frame is dropped.
+
+    .. code-block:: python
+        :caption: Example
+
+        clip = core.bs.VideoSource('dvx100_24pa.avi')
+        clip = vsfieldkit.annotate_dv_metadata(clip, 'dvx100_24pa.avi')
+        film = vsfieldkit.invert_dv_telecine(clip)
+
+    Output frames carry the properties of the earlier source frame they were
+    made from, marked progressive, along with a ``DVPulldownPattern``
+    property naming the pattern that was inverted: the value of the
+    matching :py:class:`~vsfieldkit.PulldownPattern` member if there is one
+    (e.g. ``2:3:2:3`` for ``2:3``), otherwise its shortest whole-cycle
+    spelling.
+
+    When source frames carry the camcorder's pulldown slots in their user
+    bits (``DVPulldownSlot``), ``DVPulldownMismatch`` is set to ``1`` on
+    output frames made from a source frame whose slot doesn't fit the
+    position used, otherwise ``0``. Slots count from the A frame of 2:3:2:3
+    or 2:3:3:2 and are mapped to rotated spellings such as ``3:2:3:2``;
+    other patterns aren't checked. Mismatches indicate a cadence break like
+    a recording discontinuity or dropped capture frames, or a wrong
+    ``cycle_position``. The property isn't set on output frames whose source
+    frames carry no user-bit slots: time code may not be locked to the
+    cadence, so it isn't trusted to judge individual frames. On clips
+    without user bits, a cadence break may therefore go unsignalled. When
+    the clip has ``DVFieldDCTBlocks`` properties and ``cycle_position``
+    isn't supplied, the field DCT checks described under
+    ``cycle_position`` warn about or reject some breaks, but not all. Since
+    the cadence is fixed for the whole clip, split a clip with cadence
+    breaks into segments first and process each one.
+
+    Slots are assumed to count from the A frame, as on the Panasonic
+    AG-DVX100B. A camcorder whose slots were consistently offset from its
+    cadence would have every frame flagged.
+
+    ``_Combed`` is set to the same value, so tools that act on it, like
+    :py:func:`vsfieldkit.group_by_combed` or a deinterlacer applied to
+    combed frames only, can treat off-cadence frames as suspect. It marks
+    frames that may be combed because their fields' origins are unknown, not
+    combing measured in the picture. Any ``_Combed`` on the source frames is
+    removed, as it doesn't describe the output.
+
+    :param VideoNode clip: Interlaced DV clip, typically from
+        :py:func:`vsfieldkit.annotate_dv_metadata`.
+
+    :param typing.Union[str, PulldownPattern, None] pulldown_pattern: The
+        pattern the camcorder recorded with, in the same form accepted by
+        :py:func:`vsfieldkit.telecine`. Panasonic and Canon camcorders call
+        2:3:2:3 (:py:attr:`~vsfieldkit.PulldownPattern.NTSC_FILM_PULLDOWN`)
+        "24p" or "24p Standard" and 2:3:3:2
+        (:py:attr:`~vsfieldkit.PulldownPattern.ADVANCED_PULLDOWN`) "24p
+        Advanced" or "24pA". Only some camcorders' metadata distinguishes
+        them (see ``DVAdvancedPulldown``). If not supplied, the pattern is
+        detected with :py:func:`vsfieldkit.detect_dv_pulldown`, which also
+        determines the cycle position if needed. When a pattern is supplied
+        without ``cycle_position`` and the clip has ``DVFieldDCTBlocks``
+        properties, a pattern contradicted by where field DCT occurs in the
+        compressed stream gets a warning naming the pattern that fits
+        instead. Otherwise a wrong pattern isn't detected, and isn't marked
+        by ``DVPulldownMismatch``, which only checks the cycle position.
+
+    :param int cycle_position: Position of the clip's first frame in the
+        interlaced pulldown cycle, where ``0`` is the frame holding both fields
+        of the first original frame in the pattern (the "A" frame). If not
+        supplied, for 24p camcorder cadences (2:3:2:3 and 2:3:3:2, in any
+        rotation) it's inferred from the ``DVPulldownSlot`` property or from
+        the ``DVTimecodeFrames`` property when ``DVDropFrame`` is ``0``,
+        within the first frames of the clip, preferring user-bit slots over
+        time code. When the clip has ``DVFieldDCTBlocks`` properties, that is
+        checked against where field DCT occurs in runs of frames sampled
+        across the clip (several hundred frames are fetched), which wins if
+        they disagree, with a warning. With a cadence break in the clip, the
+        position that fits most of the sampled frames is used when the
+        smaller part is small enough for the rest to fit clearly. Otherwise,
+        with a supplied ``pulldown_pattern``, the position falls back to the
+        metadata, with a warning when field DCT clearly fits the pattern at
+        no single position (a cadence break, noise or natively interlaced
+        video) or fits another pattern better (which a break can also
+        cause, e.g. a one-frame break in 2:3:3:2 resembles 2:3:2:3);
+        without one, detection fails with an error or picks a pattern
+        that fits (possibly the wrong one). Not needed for patterns where each
+        interlaced frame holds one original frame, like ``2`` or ``2:2``.
+
+    :param bool tff: Whether the clip is top field first. If not supplied,
+        taken from the first frame's ``_FieldBased`` property, falling back to
+        bottom field first as DV is.
+
+.. function:: vsfieldkit.detect_dv_pulldown( \
+        clip, \
+        *, \
+        cycle_position=None, \
+        candidates=(NTSC_FILM_PULLDOWN, ADVANCED_PULLDOWN) \
+    ) -> Tuple[Union[str, PulldownPattern], int]
+
+    Determines which pulldown pattern a DV camcorder recorded with and the
+    clip's position in the pulldown cycle, returning both. The pattern is
+    returned as given in ``candidates``.
+
+    Camcorders code frames whose fields come from the same original frame as
+    progressive pairs, using field DCT only in the frames that mix fields
+    from two original frames, and only where there's motion. 2:3:2:3 has two
+    such split frames in a row in each cycle, while 2:3:3:2 has one. This
+    compares the average ``DVFieldDCTBlocks`` (see
+    :ref:`DV DCT block properties <dv-dct-block-properties>`) at each position
+    in the cycle, sampled in runs across the clip, against the split frames of
+    each candidate pattern.
+
+    The cycle position comes from DV metadata when available, as with
+    :py:func:`vsfieldkit.invert_dv_telecine`. Otherwise, or if the metadata
+    disagrees with where field DCT occurs in the compressed stream, the
+    position is found from that instead, so detection works even where
+    re-muxing has regenerated the time code.
+
+    Detection fails with an error when no candidate fits clearly, such as for
+    natively interlaced video (field DCT in every frame), progressive video
+    (little or no field DCT), clips with too little motion, or video from
+    encoders that never use field DCT.
+
+    :param VideoNode clip: Interlaced DV clip from
+        :py:func:`vsfieldkit.annotate_dv_metadata`.
+
+    :param int cycle_position: Known position of the clip's first frame in
+        the pulldown cycle, if any.
+
+    :param candidates: Pulldown patterns to consider, as a sequence or a
+        single pattern. Must be pulled-down patterns with split frames.
+        Patterns describing the same cadence (e.g. ``2:3`` and ``2:3:2:3``)
+        are considered once.
+
+.. function:: vsfieldkit.resample_pal_dv_chroma( \
+        clip, \
+        format=None, \
+        chroma_location='left', \
+        *, \
+        kernel=core.resize.Spline36, \
+        dither_type='random', \
+        **resize_kwargs \
+    ) -> VideoNode
+
+    Resamples the 4:2:0 chroma of DV for 625-line systems (PAL DV) to a
+    Y′CbCr format with conventional chroma siting.
+
+    Per IEC 61834-2 Figure 25, PAL DV samples chroma line-sequentially
+    within each field. For each chroma row j of a field, Cr is taken from
+    luma field line 2j (luma field lines 0, 2, 4…) and Cb from luma field
+    line 2j + 1 (luma field lines 1, 3, 5…), both co-sited horizontally with
+    the left luma sample of each pair. No single ``_ChromaLocation``
+    describes this, so source plugins tag the clip ``top_left``. Resampling
+    by that tag misplaces Cb by two luma frame lines in the top field and
+    one in the bottom field, and Cr by one luma frame line in the bottom
+    field. This splits each chroma plane into its fields and resamples them
+    from their true locations instead. Chroma is always treated as
+    field-sampled, as DV codes it, even when the content is progressive, and
+    temporal field order doesn't affect the result. Subsampled output
+    follows the standard interlaced chroma siting of ITU-T H.273 (ISO/IEC
+    23091-2), which zimg uses, where each field's chroma sits at alternate
+    rows of the progressive siting (e.g. ``left`` chroma at 1/4 and 3/4 of
+    the way between luma field lines in the top and bottom fields
+    respectively), so it reads back correctly in other tools.
+
+    Apply this before other chroma processing. Functions like
+    :py:func:`vsfieldkit.resample_as_progressive` assume conventional
+    siting, so they don't preserve DV's stagger in a recoverable way.
+
+    Luma is passed through untouched aside from any bit depth change, and the
+    output has the same dimensions as the input.
+
+    .. code-block:: python
+        :caption: Example
+
+        clip = core.bs.VideoSource('pal_tape.dv')
+        clip = vsfieldkit.resample_pal_dv_chroma(clip, vs.YUV422P10)
+
+    :param VideoNode clip: PAL DV clip in a Y′CbCr 4:2:0 format. The frame
+        height must be divisible by 4.
+
+    :param FormatSpecifier format: Y′CbCr format to produce. Defaults to the
+        clip's format, producing conventionally-sited 4:2:0. Convert the
+        result afterwards for other color families like RGB.
+
+    :param chroma_location: Siting of the output chroma, if subsampled. One of
+        ``'left'``, ``'center'``, ``'top_left'``, ``'top'``,
+        ``'bottom_left'``, ``'bottom'`` or a
+        :py:class:`vapoursynth.ChromaLocation`.
+
+    :param Resizer kernel: Resizer with the same signature as the
+        ``core.resize`` functions, used on each field of each chroma plane.
+
+    :param str dither_type: Dithering to use when reducing bit depth.
+        Resampling happens in floating point.
+
+    :param resize_kwargs: Additional arguments for the kernel, such as
+        ``filter_param_a``.
+
 Output
 ^^^^^^
 .. function:: vsfieldkit.output_frame_inferred_y4m( \
