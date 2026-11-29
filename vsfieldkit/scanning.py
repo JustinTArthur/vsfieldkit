@@ -1,15 +1,10 @@
-from collections.abc import Mapping, Sequence
-from typing import Callable, Optional
+from typing import Optional
 
 from vapoursynth import ColorFamily, SampleType, VideoNode, core
 
-from vsfieldkit.types import (ChromaSubsampleScanning, Factor,
-                              InterlacedScanPostProcessor, Resizer)
-from vsfieldkit.util import (CoreResizer, assume_progressive,
-                             black_clip_from_clip, brighten,
-                             convert_format_if_needed)
-
-post_processing_routines: Mapping[InterlacedScanPostProcessor, Callable]
+from vsfieldkit.types import ChromaSubsampleScanning, Factor
+from vsfieldkit.util import (assume_progressive, black_clip_from_clip,
+                             brighten, convert_format_if_needed)
 
 
 def scan_interlaced(
@@ -23,8 +18,6 @@ def scan_interlaced(
     attack_factor: Optional[Factor] = None,
     decay_base: Optional[VideoNode] = None,
     decay_factor: Optional[Factor] = None,
-    post_processing: Sequence[InterlacedScanPostProcessor] = (),
-    post_processing_blend_kernel: Resizer = CoreResizer('Spline36'),
 ) -> VideoNode:
     """
     Returns a new clip where interlaced fields from the original clip are
@@ -102,25 +95,11 @@ def scan_interlaced(
     laced = core.std.DoubleWeave(phosphor_fields, tff=True)[::2]
     as_progressive = assume_progressive(laced)
 
-    post_processed = as_progressive
-    for step in post_processing:
-        process = post_processing_routines[step]
-        post_processed = process(post_processed,
-                                 kernel=post_processing_blend_kernel)
-
     if chroma_subsample_scanning == ChromaSubsampleScanning.SCAN_UPSAMPLED:
-        # Restore the upsampled format in case changed by post-processing.
-        # Restore original bit depth:
-        return convert_format_if_needed(
-            post_processed,
-            subsampling_w=scannable_clip.format.subsampling_w,
-            subsampling_h=scannable_clip.format.subsampling_h,
-            bits_per_sample=clip.format.bits_per_sample,
-            dither_type=dither_type
-        )
+        return as_progressive
     else:
         return convert_format_if_needed(
-            post_processed,
+            as_progressive,
             format=clip.format,
             dither_type=dither_type
         )
@@ -339,36 +318,3 @@ def _brighten_fresh_fields(
     if offset:
         return pre_offset + edited_ordered
     return edited_ordered
-
-
-def _blend_vertically(clip: VideoNode, kernel: Resizer) -> VideoNode:
-    """Instead of typical Bob deinterlacing that takes advantage of temporal
-    changes in a field, this deinterlacer simply plays back the interlaced
-    fields at their original field rate in their correct position, but blends
-    each moment.
-
-    This is a nice fallback when the original material flickers in a
-    bob-deinterlacer, is smooth when played back at original field refresh rate
-    (like on an old CRT), but combing is still undesirable.
-    """
-
-    # Process at high bit depth, assume will be restored downstream.
-    processing_format_reqs = {
-        'subsampling_h': 0,
-        'subsampling_w': 0
-    }
-    if clip.format.bits_per_sample < 16:
-        processing_format_reqs['bits_per_sample'] = 16
-    downscaled = convert_format_if_needed(
-        clip,
-        height=clip.height // 2,
-        kernel=kernel,
-        **processing_format_reqs
-    )
-    rescaled = kernel(downscaled, height=clip.height)
-    return rescaled
-
-
-post_processing_routines = {
-    InterlacedScanPostProcessor.BLEND_VERTICALLY: _blend_vertically
-}

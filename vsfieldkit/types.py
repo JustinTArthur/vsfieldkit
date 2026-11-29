@@ -24,8 +24,6 @@ class ChromaSubsampleScanning(Enum):
     """Internally, original field chroma is upsampled to have single line
     color. The final image is then resampled to the original subsampling
     format, causing each line's color to be blended with its neighbours.
-    Currently the blending is performed *after* post-processing to allow
-    post-processors access to the upsampled chroma data.
     """
 
     SCAN_LATEST = 'SCAN_LATEST'
@@ -96,12 +94,6 @@ blends in a little of the neighboring frames::
         [0.05, 0.10, 0.05],
     ]
 """
-
-
-class InterlacedScanPostProcessor(Enum):
-    BLEND_VERTICALLY = 'BLEND_VERTICALLY'
-    """Blends the entire contents vertically to remove comb lines. You
-    effectively lose close to half of the vertical detail as a side effect."""
 
 
 class PulldownPattern(Enum):

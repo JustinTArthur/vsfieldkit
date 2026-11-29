@@ -33,6 +33,13 @@ New Features
   * :py:func:`vsfieldkit.resample_pal_dv_chroma` resamples PAL DV's staggered,
     field-sampled 4:2:0 chroma to conventionally sited Y′CbCr.
 
+Removals
+^^^^^^^^
+* :py:func:`vsfieldkit.scan_interlaced` no longer has the ``post_processing``
+  and ``post_processing_blend_kernel`` options, and
+  ``InterlacedScanPostProcessor`` and ``BLEND_VERTICALLY`` are gone. Do any
+  post-processing in VapourSynth filtering downstream of ``scan_interlaced``.
+
 Fixes
 ^^^^^
 * :py:func:`vsfieldkit.telecine` with ``fpsnum`` no longer fails on the last
