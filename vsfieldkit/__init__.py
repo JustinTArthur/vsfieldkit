@@ -1,5 +1,7 @@
 from vsfieldkit.deinterlacing import (bob, resample_as_progressive,
                                       upsample_as_progressive)
+from vsfieldkit.dv import (annotate_dv_metadata, detect_dv_pulldown,
+                           invert_dv_telecine, resample_pal_dv_chroma)
 from vsfieldkit.interlacing import interlace, telecine, weave_fields
 from vsfieldkit.output import output_frame_inferred_y4m
 from vsfieldkit.repair import fill_analog_frame_ends
