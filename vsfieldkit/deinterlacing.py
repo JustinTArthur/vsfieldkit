@@ -5,7 +5,8 @@ from vapoursynth import FieldBased, VideoNode, core
 
 from vsfieldkit.kernels import resample_chroma_with_spline36
 from vsfieldkit.types import Resizer
-from vsfieldkit.util import CoreResizer, convert_format_if_needed
+from vsfieldkit.util import (CoreResizer, convert_format_if_needed,
+                             copy_specific_frame_props, double)
 from vsfieldkit.vapoursynth import VS_FIELD_FROM_BOTTOM, VS_FIELD_FROM_TOP
 
 
@@ -30,10 +31,20 @@ def bob(
         and kernel.plugin.namespace == 'resize'
     ):
         kernel_filter = kernel.name.lower()
+        tff_arg = '' if tff is None else f', tff={tff}'
         warn(f'In VapourSynth >=R58, use the built-in '
-             f'core.resize.Bob(filter="{kernel_filter}" instead)).',
+             f'core.resize.Bob(filter="{kernel_filter}"{tff_arg}) instead.',
              DeprecationWarning)
-        stretched = clip.resize.Bob(filter=kernel_filter)
+        stretched = clip.resize.Bob(filter=kernel_filter, tff=tff)
+        if keep_field_property:
+            # resize.Bob in VapourSynth R83 and later marks its frames as
+            # progressive and doesn't keep _Field, so it's taken from
+            # SeparateFields, which follows the same field order.
+            stretched = copy_specific_frame_props(
+                stretched,
+                prop_src=clip.std.SeparateFields(tff=tff),
+                props=('_Field',)
+            )
     else:
         as_fields = clip.std.SeparateFields(tff=tff)
         stretched = convert_format_if_needed(
@@ -71,6 +82,15 @@ def bob(
                 lambda n, f: shift_map[f.props._Field],
                 prop_src=(as_fields,)
             )
+
+    # Each new frame has the pixel aspect of the frame its field came from.
+    # Resizing a field to full height doubles it, as did resize.Bob before
+    # VapourSynth R83.
+    stretched = copy_specific_frame_props(
+        stretched,
+        prop_src=double(clip),
+        props=('_SARNum', '_SARDen')
+    )
 
     if keep_field_property:
         return stretched

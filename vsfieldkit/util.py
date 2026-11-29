@@ -401,6 +401,13 @@ def annotate_bobbed_fields(
     def annotate_frame(n: int, f: Sequence[VideoFrame]):
         bobbed_frame, original_frame = f
         field_based = original_frame.props.get('_FieldBased')
+        # Read the way VapourSynth's filters read it, so the annotation
+        # matches the order they bobbed in: only an int counts, and of an
+        # array only the first element.
+        if isinstance(field_based, (list, tuple)):
+            field_based = field_based[0] if field_based else None
+        if not isinstance(field_based, int):
+            field_based = None
         if field_based == FieldBased.FIELD_TOP:
             tff_int = 1
         elif field_based == FieldBased.FIELD_BOTTOM:
@@ -411,7 +418,7 @@ def annotate_bobbed_fields(
                 'supplied.'
             )
         else:
-            tff_int = int(tff)
+            tff_int = int(bool(tff))
 
         annotated_frame = bobbed_frame.copy()
         annotated_frame.props[prop] = (n & 1) ^ tff_int
@@ -423,13 +430,23 @@ def annotate_bobbed_fields(
     )
 
 
+# CopyFrameProps takes props from VapourSynth R66. std is part of the core
+# library, so whether it does can't change between environments.
+_NATIVE_SPECIFIC_PROP_COPY = 'props:' in core.std.CopyFrameProps.signature
+
+
 def copy_specific_frame_props(
     clip: VideoNode,
     prop_src: VideoNode,
     props: Sequence[str]
 ):
+    """Copies the given properties from each frame of prop_src to the same
+    frame of clip, deleting any that frame of prop_src doesn't have."""
     if not props:
         return clip
+
+    if _NATIVE_SPECIFIC_PROP_COPY:
+        return clip.std.CopyFrameProps(prop_src, props=tuple(props))
 
     def copy(n: int, f: Sequence[VideoFrame]):
         original_frame, prop_src_frame = f
