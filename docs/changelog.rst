@@ -50,6 +50,18 @@ Fixes
   the last frame when the clip ends partway through the pattern on an
   unpaired field (e.g. 10 frames with ``2:3:2:3``). The unpaired field is
   dropped.
+* Default resize kernels, including the ``resample_chroma_with_*`` kernels,
+  now use the core of the environment they're called in. They were bound to
+  the core vsfieldkit was first imported in, so hosts that run scripts in
+  new environments, such as previewers reloading a script, failed with "Use
+  of invalidated Core".
+
+Performance
+^^^^^^^^^^^
+* :py:func:`vsfieldkit.interlace`, :py:func:`vsfieldkit.invert_dv_telecine`,
+  and :py:func:`vsfieldkit.telecine` when given a ``prefilter``, weave with
+  ``std.Reweave`` when VapourSynth has it (R83 and later), one copy per frame
+  instead of separating and re-weaving fields.
 
 2.1.0
 -----

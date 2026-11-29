@@ -8,16 +8,15 @@ except ImportError:
     from vapoursynth import PresetFormat as PresetVideoFormat
 
 from vsfieldkit.types import Resizer
-from vsfieldkit.util import (annotate_bobbed_fields, convert_format_if_needed,
-                             format_from_specifier, require_one_of,
-                             shift_chroma_to_luma_sited)
+from vsfieldkit.util import (CoreResizer, annotate_bobbed_fields,
+                             convert_format_if_needed, format_from_specifier,
+                             require_one_of, shift_chroma_to_luma_sited)
 
-resize = core.resize
-resample_nearest_neighbor = resize.Point
+resample_nearest_neighbor = CoreResizer('Point')
 
 
 def prepare_nnedi3_chroma_upsampler(
-    fallback_kernel: Resizer = core.resize.Spline36,
+    fallback_kernel: Resizer = CoreResizer('Spline36'),
     nnedi3_func: Optional[Callable] = None,
     nsize: Optional[int] = None,
     nns: Optional[int] = None,
@@ -191,9 +190,21 @@ def _prepare_chroma_only_resampler(resampler: Resizer) -> Resizer:
     return chroma_only_resampler
 
 
-resample_chroma_with_bicubic = _prepare_chroma_only_resampler(resize.Bicubic)
-resample_chroma_with_bilinear = _prepare_chroma_only_resampler(resize.Bilinear)
-resample_chroma_with_lanczos = _prepare_chroma_only_resampler(resize.Lanczos)
-resample_chroma_with_spline16 = _prepare_chroma_only_resampler(resize.Spline16)
-resample_chroma_with_spline36 = _prepare_chroma_only_resampler(resize.Spline36)
-resample_chroma_with_spline64 = _prepare_chroma_only_resampler(resize.Spline64)
+resample_chroma_with_bicubic = _prepare_chroma_only_resampler(
+    CoreResizer('Bicubic')
+)
+resample_chroma_with_bilinear = _prepare_chroma_only_resampler(
+    CoreResizer('Bilinear')
+)
+resample_chroma_with_lanczos = _prepare_chroma_only_resampler(
+    CoreResizer('Lanczos')
+)
+resample_chroma_with_spline16 = _prepare_chroma_only_resampler(
+    CoreResizer('Spline16')
+)
+resample_chroma_with_spline36 = _prepare_chroma_only_resampler(
+    CoreResizer('Spline36')
+)
+resample_chroma_with_spline64 = _prepare_chroma_only_resampler(
+    CoreResizer('Spline64')
+)

@@ -5,7 +5,7 @@ from vapoursynth import FieldBased, VideoNode, core
 
 from vsfieldkit.kernels import resample_chroma_with_spline36
 from vsfieldkit.types import Resizer
-from vsfieldkit.util import convert_format_if_needed
+from vsfieldkit.util import CoreResizer, convert_format_if_needed
 from vsfieldkit.vapoursynth import VS_FIELD_FROM_BOTTOM, VS_FIELD_FROM_TOP
 
 
@@ -14,7 +14,7 @@ def bob(
     shift: bool = True,
     tff: Optional[bool] = None,
     keep_field_property: bool = True,
-    kernel: Resizer = core.resize.Spline36,
+    kernel: Resizer = CoreResizer('Spline36'),
     dither_type: str = 'random'
 ) -> VideoNode:
     """Returns a clip of progressive frames, each consisting of a field from

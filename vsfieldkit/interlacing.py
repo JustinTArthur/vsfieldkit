@@ -3,7 +3,8 @@ from itertools import cycle, islice
 from math import ceil, floor
 from typing import Optional, Sequence, Union
 
-from vapoursynth import SampleType, VideoFrame, VideoNode, core
+from vapoursynth import (Error, FieldBased, SampleType, VideoFrame, VideoNode,
+                         core)
 
 from vsfieldkit.kernels import resample_chroma_with_spline36
 from vsfieldkit.types import (InterlacingFilter, PulldownPattern, Resizer,
@@ -226,6 +227,85 @@ def weave_fields(
     return clip.std.DoubleWeave()[::2]
 
 
+def _require_field_order(tff: Optional[bool]) -> None:
+    # Reweave would fall back to clipa's _FieldBased, which the emulation
+    # can't follow per frame, so callers always state the order.
+    if tff is None:
+        raise ValueError('tff is required to weave fields.')
+
+
+def _native_reweave(
+    first: VideoNode,
+    second: VideoNode,
+    tff: bool
+) -> VideoNode:
+    _require_field_order(tff)
+    # Looked up on each call, as a function taken from core keeps the core it
+    # was taken from.
+    return core.std.Reweave(first, second, tff=tff)
+
+
+def _emulated_reweave(
+    first: VideoNode,
+    second: VideoNode,
+    tff: bool
+) -> VideoNode:
+    """Matches std.Reweave for VapourSynth versions without it, including
+    tff taking precedence over the frames' _FieldBased, the output taking the
+    frame rate of first, and second being extended by its last frame or
+    trimmed to the length of first.
+    """
+    _require_field_order(tff)
+    if (
+        first.format is None
+        or first.format != second.format
+        or (first.width, first.height) != (second.width, second.height)
+        or not first.width
+    ):
+        raise Error(
+            'Reweave: both clips must have the same constant format and '
+            'dimensions.'
+        )
+    if first.height % (1 << (first.format.subsampling_h + 1)):
+        raise Error(
+            'Reweave: clip height must be mod 2 in the smallest subsampled '
+            'plane'
+        )
+    if len(second) < len(first):
+        second = second + second[-1] * (len(first) - len(second))
+    second = second[:len(first)]
+    # SeparateFields honors _FieldBased over its tff argument, so the sources
+    # are marked with the requested order for it to win as in Reweave.
+    order = FieldBased.FIELD_TOP if tff else FieldBased.FIELD_BOTTOM
+    first_fields = first.std.SetFieldBased(order).std.SeparateFields()[::2]
+    second_fields = second.std.SetFieldBased(order).std.SeparateFields()[1::2]
+    # The output takes the frame rate of first. Interleave makes any clips
+    # it accepts with differing rates variable, so second takes the rate of
+    # first instead, which only changes the durations of frames whose
+    # properties aren't used. Only a variable rate first, which the output
+    # keeps anyway, needs mismatch, as format and dimensions were checked.
+    variable_rate = first.fps == 0
+    if second_fields.fps != first_fields.fps and not variable_rate:
+        second_fields = second_fields.std.AssumeFPS(first_fields)
+    return weave_fields(
+        core.std.Interleave(
+            (first_fields, second_fields),
+            mismatch=variable_rate
+        )
+    )
+
+
+# std is part of the core library, so whether it has Reweave can't change
+# between environments.
+_reweave = (
+    _native_reweave if hasattr(core.std, 'Reweave') else _emulated_reweave
+)
+"""Weaves the first field of each frame of the first clip with the second
+field of the same frame of the second clip, as std.Reweave in VapourSynth
+R83 and later. tff is required.
+"""
+
+
 def _as_float(clip: VideoNode) -> VideoNode:
     return convert_format_if_needed(
         clip,
@@ -391,11 +471,7 @@ def _interlace_field_rate_frames(
     if prefilter_kernel:
         clip = _vertical_temporal_filter(clip, prefilter_kernel)
     clip = clip[:len(clip) - len(clip) % 2]
-    fields = clip.std.SeparateFields(tff=tff).std.SelectEvery(
-        cycle=4,
-        offsets=(0, 3)
-    )
-    return weave_fields(fields)
+    return _reweave(clip[::2], clip[1::2], tff=tff)
 
 
 def _pulldown_pattern_to_field_offsets(

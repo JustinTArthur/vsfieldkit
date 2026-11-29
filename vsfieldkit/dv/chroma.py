@@ -19,7 +19,7 @@ from vapoursynth import (ChromaLocation, ColorFamily, Error, FieldBased,
                          SampleType, VideoNode, core)
 
 from vsfieldkit.types import FormatSpecifier, Resizer
-from vsfieldkit.util import format_from_specifier
+from vsfieldkit.util import CoreResizer, format_from_specifier
 
 CHROMA_LOCATION_NAMES = {
     'left': ChromaLocation.CHROMA_LEFT,
@@ -109,7 +109,7 @@ def resample_pal_dv_chroma(
     format: Optional[FormatSpecifier] = None,
     chroma_location: Union[str, int, ChromaLocation] = 'left',
     *,
-    kernel: Resizer = core.resize.Spline36,
+    kernel: Resizer = CoreResizer('Spline36'),
     dither_type: Optional[str] = 'random',
     **resize_kwargs
 ) -> VideoNode:

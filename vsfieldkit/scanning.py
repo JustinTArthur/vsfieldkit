@@ -5,8 +5,9 @@ from vapoursynth import ColorFamily, SampleType, VideoNode, core
 
 from vsfieldkit.types import (ChromaSubsampleScanning, Factor,
                               InterlacedScanPostProcessor, Resizer)
-from vsfieldkit.util import (assume_progressive, black_clip_from_clip,
-                             brighten, convert_format_if_needed)
+from vsfieldkit.util import (CoreResizer, assume_progressive,
+                             black_clip_from_clip, brighten,
+                             convert_format_if_needed)
 
 post_processing_routines: Mapping[InterlacedScanPostProcessor, Callable]
 
@@ -23,7 +24,7 @@ def scan_interlaced(
     decay_base: Optional[VideoNode] = None,
     decay_factor: Optional[Factor] = None,
     post_processing: Sequence[InterlacedScanPostProcessor] = (),
-    post_processing_blend_kernel: Resizer = core.resize.Spline36,
+    post_processing_blend_kernel: Resizer = CoreResizer('Spline36'),
 ) -> VideoNode:
     """
     Returns a new clip where interlaced fields from the original clip are

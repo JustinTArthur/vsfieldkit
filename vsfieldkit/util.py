@@ -21,6 +21,33 @@ VERTICAL_CENTER_CHROMA_LOCS = {
 }
 
 
+class CoreResizer:
+    """Stands in for a core.resize function in defaults and other values
+    created at import time, looking the function up on the current
+    environment's core each time it's used.
+
+    A function taken from core.resize keeps the core it was taken from, so one
+    stored at import time would keep using the first core after a host such
+    as a previewer or editor starts a script in a new environment.
+    """
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def resolve(self):
+        return getattr(core.resize, self.name)
+
+    @property
+    def plugin(self):
+        return self.resolve().plugin
+
+    def __call__(self, *args, **kwargs) -> VideoNode:
+        return self.resolve()(*args, **kwargs)
+
+    def __repr__(self) -> str:
+        return f'core.resize.{self.name}'
+
+
 def assume_bff(clip: VideoNode) -> VideoNode:
     """Returns a new clip where every frame is marked as interlaced in
     bottom-field-first order. Only changes metadata, does not adjust the clip
@@ -136,7 +163,7 @@ def group_by_field_order(
 
 def convert_format_if_needed(
     clip: VideoNode,
-    kernel: Resizer = core.resize.Spline36,
+    kernel: Resizer = CoreResizer('Spline36'),
     format: Optional[VideoFormat] = None,
     dither_type='random',
     **format_or_resize_specs,

@@ -3,10 +3,10 @@ from fractions import Fraction
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
 from warnings import warn
 
-from vapoursynth import Error, FieldBased, VideoFrame, VideoNode, core
+from vapoursynth import Error, FieldBased, VideoFrame, VideoNode
 
 from vsfieldkit.dv.metadata import reported_pulldown_slot
-from vsfieldkit.interlacing import _pulldown_pattern_to_field_offsets
+from vsfieldkit.interlacing import _pulldown_pattern_to_field_offsets, _reweave
 from vsfieldkit.types import PulldownPattern
 
 # How many leading frames to inspect for cadence metadata when inferring the
@@ -656,17 +656,7 @@ def invert_dv_telecine(
             cycle=interlaced_cycle_length,
             offsets=bottom_offsets
         )
-    # SeparateFields honors _FieldBased over its tff argument, so the
-    # sources are marked TFF to make the top field come first.
-    top_fields = top_sources.std.SetFieldBased(
-        FieldBased.FIELD_TOP
-    ).std.SeparateFields()[::2]
-    bottom_fields = bottom_sources.std.SetFieldBased(
-        FieldBased.FIELD_TOP
-    ).std.SeparateFields()[1::2]
-    woven = core.std.Interleave(
-        (top_fields, bottom_fields)
-    ).std.DoubleWeave(tff=True)[::2]
+    woven = _reweave(top_sources, bottom_sources, tff=True)
 
     # Trim output frames that would use any padding.
     def source_frames(n: int) -> Tuple[int, int]:
