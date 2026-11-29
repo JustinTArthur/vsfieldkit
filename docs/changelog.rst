@@ -55,6 +55,14 @@ Fixes
   the core vsfieldkit was first imported in, so hosts that run scripts in
   new environments, such as previewers reloading a script, failed with "Use
   of invalidated Core".
+* :py:func:`vsfieldkit.bob` now passes ``tff`` to ``resize.Bob`` on
+  VapourSynth R58 and later, so clips without a field order in
+  ``_FieldBased`` no longer fail with "SeparateFields: no field order
+  provided" when ``tff`` is given.
+* :py:func:`vsfieldkit.bob` with ``keep_field_property`` keeps ``_Field`` on
+  VapourSynth R83 and later, where ``resize.Bob`` no longer does.
+* :py:func:`vsfieldkit.bob` no longer doubles ``_SARNum``/``_SARDen``. Each
+  new frame keeps the pixel aspect of the frame its field came from.
 
 Performance
 ^^^^^^^^^^^

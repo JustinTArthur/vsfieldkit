@@ -63,7 +63,9 @@ Deinterlacing
 
     If shifting for playback comfort, VapourSynth R58 and above provides a
     built-in :py:func:`resize.Bob` that should be used instead as it provides
-    near-identical functionality.
+    near-identical functionality. From R83, :py:func:`resize.Bob` marks its
+    frames progressive without ``_Field``, as with ``keep_field_property``
+    set to ``False`` here.
 
     :param VideoNode clip: Video with interlaced frames to bob into the
         resulting clip.
