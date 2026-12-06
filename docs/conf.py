@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath('..'))
 # -- Project information -----------------------------------------------------
 
 project = 'vsfieldkit'
-copyright = '2023, Justin Turner Arthur'
+copyright = '2022–2026, Justin Turner Arthur'
 author = 'Justin Turner Arthur'
 
 

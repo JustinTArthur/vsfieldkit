@@ -1,7 +1,7 @@
 Changelog
 =========
-Unreleased
-----------
+3.0.0
+-----
 New Features
 ^^^^^^^^^^^^
 * :py:func:`vsfieldkit.interlace` converts field-rate progressive video

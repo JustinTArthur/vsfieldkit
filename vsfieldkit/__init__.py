@@ -32,7 +32,7 @@ from vsfieldkit.util import (
     group_by_field_order,
 )
 
-VERSION = 2, 1, 0
+VERSION = 3, 0, 0
 
 SCAN_BLENDED = ChromaSubsampleScanning.SCAN_BLENDED
 SCAN_LATEST = ChromaSubsampleScanning.SCAN_LATEST
