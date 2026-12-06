@@ -1,12 +1,16 @@
+from collections.abc import Sequence
 from math import ceil
-from typing import Callable, Optional, Sequence, Tuple, Union
+from typing import Callable, Optional, Union
 
 from vapoursynth import ColorFamily, Error, FieldBased, VideoNode, core
 
 from vsfieldkit.interlacing import weave_fields
 from vsfieldkit.types import FormatSpecifier
-from vsfieldkit.util import (format_from_specifier, require_one_of,
-                             require_plugins)
+from vsfieldkit.util import (
+    format_from_specifier,
+    require_one_of,
+    require_plugins,
+)
 from vsfieldkit.vapoursynth import VS_FIELD_FROM_BOTTOM, VS_FIELD_FROM_TOP
 
 FULL_ANALOG_DISPLAY_LINES = frozenset((486, 576))
@@ -38,14 +42,14 @@ def fill_analog_frame_ends(
         bottom_blank_width = ceil(clip.width * 0.65)
 
     if original_format is None:
-        original_format = clip.format
+        orig_format = clip.format
     else:
-        original_format = format_from_specifier(original_format)
+        orig_format = format_from_specifier(original_format)
 
     color_family = clip.format.color_family
     num_planes = clip.format.num_planes
     chroma_height = 2 ** clip.format.subsampling_h
-    original_chroma_height = 2 ** original_format.subsampling_h
+    original_chroma_height = 2 ** orig_format.subsampling_h
     orig_color_sample_equiv = max(1, original_chroma_height // chroma_height)
 
     luma_damage_radius = 1 + luma_splash_radius
@@ -72,12 +76,11 @@ def fill_analog_frame_ends(
         ) * num_planes
 
     if isinstance(continuity_radius, int):
-        continuity_radius = (continuity_radius,)
+        radii: tuple[int, ...] = (continuity_radius,)
+    else:
+        radii = tuple(continuity_radius)
     # Expand radius across implied planes:
-    continuity_radius = (
-        continuity_radius
-        + (continuity_radius[-1:] * (num_planes - len(continuity_radius)))
-    )
+    radii += radii[-1:] * (num_planes - len(radii))
 
     if hasattr(core, 'edgefixer'):
         continue_func = _continue_edge_with_edgefixer
@@ -96,7 +99,7 @@ def fill_analog_frame_ends(
             bottom_blank_width=bottom_blank_width,
             fill_sizes=fill_sizes,
             continue_sizes=continue_sizes,
-            continuity_radius=continuity_radius,
+            continuity_radius=radii,
             color_sample_height=orig_color_sample_equiv,
             restore_blank_detail=restore_blank_detail,
             continue_func=continue_func,
@@ -143,7 +146,7 @@ def fill_analog_frame_ends(
         bottom_blank_width=bottom_blank_width,
         fill_sizes=fill_sizes,
         continue_sizes=continue_sizes,
-        continuity_radius=continuity_radius,
+        continuity_radius=radii,
         color_sample_height=orig_color_sample_equiv,
         restore_blank_detail=restore_blank_detail,
         continue_func=continue_func,
@@ -177,6 +180,7 @@ def fill_analog_frame_ends(
         else:
             return progressive_repaired
 
+    repair_sources: tuple[VideoNode, ...]
     if interlaced_repaired:
         repair_sources = (interlaced_repaired, progressive_repaired)
     else:
@@ -202,7 +206,7 @@ def _repaired_frame_edges(
     restore_blank_detail: bool,
     continue_func: Callable,
     prefill_mode: str
-) -> Tuple[VideoNode, VideoNode]:
+) -> tuple[VideoNode, VideoNode]:
     """Returns repaired top and bottom edges with repairs. Can be fed
     individual field frames or deinterlaced frames. Will be used
     by the caller to reconstruct a full field or frame with the repaired edges.

@@ -13,10 +13,17 @@ destination's interlaced chroma siting differs between the fields, so each
 field gets its own vertical shift. Temporal field order doesn't matter, only
 whether a field is the top (even rows) or bottom (odd rows) one.
 """
-from typing import Optional, Tuple, Union
+from typing import Optional, Union
 
-from vapoursynth import (ChromaLocation, ColorFamily, Error, FieldBased,
-                         SampleType, VideoNode, core)
+from vapoursynth import (
+    ChromaLocation,
+    ColorFamily,
+    Error,
+    FieldBased,
+    SampleType,
+    VideoNode,
+    core,
+)
 
 from vsfieldkit.types import FormatSpecifier, Resizer
 from vsfieldkit.util import CoreResizer, format_from_specifier
@@ -42,7 +49,7 @@ def _chroma_origins(
     chroma_location: ChromaLocation,
     subsampling_w: int,
     subsampling_h: int
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Destination chroma sample origin (horizontal, vertical) in luma
     pixels for a siting and subsampling."""
     group_w, group_h = 1 << subsampling_w, 1 << subsampling_h

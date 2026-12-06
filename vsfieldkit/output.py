@@ -1,8 +1,16 @@
 import sys
-from typing import IO, Callable, Mapping, Optional
+from collections.abc import Mapping
+from typing import IO, Callable, Optional
 
-from vapoursynth import (ChromaLocation, ColorFamily, ColorRange, FieldBased,
-                         SampleType, VideoFormat, VideoNode)
+from vapoursynth import (
+    ChromaLocation,
+    ColorFamily,
+    ColorRange,
+    FieldBased,
+    SampleType,
+    VideoFormat,
+    VideoNode,
+)
 
 Y4M_FLOAT_DEPTH_CODES = {
     16: 'h',
@@ -90,7 +98,9 @@ def yuv4mpeg2_header(clip: VideoNode, infer_from_first_frame=True) -> bytes:
                 f':{first_frame_props.get("_SARDen", 1)}'
             )
         if '_ColorRange' in first_frame_props:
-            color_range_code = Y4M_RANGE_CODES[first_frame_props["_ColorRange"]]
+            color_range_code = Y4M_RANGE_CODES[
+                first_frame_props['_ColorRange']
+            ]
         chroma_format = _yuv4mpeg2_chroma_string(clip, first_frame_props)
     else:
         chroma_format = _yuv4mpeg2_chroma_string(clip)

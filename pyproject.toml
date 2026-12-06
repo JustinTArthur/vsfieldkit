@@ -1,3 +1,80 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "vsfieldkit"
+dynamic = ["version"]
+authors = [
+    {name = "Justin Turner Arthur", email = "justinarthur@gmail.com"},
+]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+requires-python = ">=3.9"
+classifiers = [
+    "Topic :: Multimedia :: Video",
+    "Topic :: Multimedia :: Video :: Conversion",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/JustinTArthur/vsfieldkit"
+
+[dependency-groups]
+ci = [
+    "mypy~=1.19.1",
+    "ruff~=0.17.6",
+]
+docs = [
+    "sphinx~=9.2.0",
+    "piccolo-theme~=0.24.0",
+]
+
+[tool.uv.dependency-groups]
+# Sphinx 9.2 needs Python 3.13+, below the package's own floor.
+docs = {requires-python = ">=3.13"}
+
+[tool.setuptools]
+packages = ["vsfieldkit", "vsfieldkit.dv"]
+
+[tool.setuptools.package-data]
+vsfieldkit = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = {attr = "vsfieldkit.VERSION"}
+
+[tool.ruff]
+line-length = 79
+target-version = "py39"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "Q",   # flake8-quotes
+    "UP",  # pyupgrade
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Re-exports of the public API.
+"vsfieldkit/__init__.py" = ["F401"]
+
+[tool.ruff.lint.flake8-quotes]
+inline-quotes = "single"
+
+[tool.ruff.lint.isort]
+known-first-party = ["vsfieldkit"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["vsfieldkit"]
+
+[[tool.mypy.overrides]]
+# VapourSynth doesn't ship type information.
+module = ["vapoursynth"]
+ignore_missing_imports = true

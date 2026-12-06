@@ -1,8 +1,17 @@
+from collections.abc import Iterator, Mapping, Sequence
 from functools import partial
-from typing import Iterator, Mapping, Optional, Sequence, Tuple, Union
+from typing import Optional, Union
 
-from vapoursynth import (ColorFamily, ColorRange, Error, FieldBased,
-                         VideoFormat, VideoFrame, VideoNode, core)
+from vapoursynth import (
+    ColorFamily,
+    ColorRange,
+    Error,
+    FieldBased,
+    VideoFormat,
+    VideoFrame,
+    VideoNode,
+    core,
+)
 
 from vsfieldkit.types import Factor, FormatSpecifier, Resizer
 
@@ -115,45 +124,45 @@ def double(clip: VideoNode) -> VideoNode:
 
 def group_by_combed(
     clip: VideoNode
-) -> Iterator[Tuple[Union[bool, None], VideoNode]]:
+) -> Iterator[tuple[Union[bool, None], VideoNode]]:
     """Assuming the passed-in clip was processed by a filter that performs
     comb detection, this splits the clip into segments based on whether they
     are combed or not. The values it generates are True, False, or None if it
     was marked combed, not combed, or not marked as well as the segment of the
     clip."""
-    last_combed = ...
+    last_combed: Optional[bool] = None
     last_change = 0
     for n, frame in enumerate(clip.frames()):
         is_combed = getattr(frame.props, '_Combed', None)
-        if is_combed != last_combed:
-            if last_combed is not ...:
-                yield last_combed, clip[last_change:n]
-                last_change = n
-
+        if n == 0:
+            last_combed = is_combed
+        elif is_combed != last_combed:
+            yield last_combed, clip[last_change:n]
+            last_change = n
             last_combed = is_combed
     yield last_combed, clip[last_change:]
 
 
 def group_by_field_order(
     clip: VideoNode
-) -> Iterator[Tuple[Union[FieldBased, None], VideoNode]]:
+) -> Iterator[tuple[Union[FieldBased, None], VideoNode]]:
     """
     Generates field orders and clips from the passed in clip split up by
     changes in field order. Field order is expressed as a
     vapoursynth.FieldBased enumeration or None if field order is not
     applicable or not available."""
-    last_order = ...
+    last_order: Optional[int] = None
     last_change = 0
     for n, frame in enumerate(clip.frames()):
         frame_order = getattr(frame.props, '_FieldBased', None)
-        if frame_order != last_order:
-            if last_order is not ...:
-                yield (
-                    None if last_order is None else FieldBased(last_order),
-                    clip[last_change:n]
-                )
-                last_change = n
-
+        if n == 0:
+            last_order = frame_order
+        elif frame_order != last_order:
+            yield (
+                None if last_order is None else FieldBased(last_order),
+                clip[last_change:n]
+            )
+            last_change = n
             last_order = frame_order
     yield (
           None if last_order is None else FieldBased(last_order),
@@ -258,6 +267,7 @@ def brighten(clip: VideoNode, factor: Factor):
         max_val = 1.0
 
     plane_expr = f'x {float(factor)} * {max_val} min'
+    expr: tuple[str, ...]
     if format.color_family == ColorFamily.YUV:
         expr = (plane_expr, '')
     else:
@@ -275,7 +285,7 @@ def format_from_specifier(specifier: FormatSpecifier) -> VideoFormat:
 
 
 def require_plugins(
-    *plugins: Tuple[str, str]
+    *plugins: tuple[str, str]
 ):
     missing = []
     for plugin_namespace, plugin_name in plugins:
@@ -286,7 +296,7 @@ def require_plugins(
 
 
 def require_one_of(
-    *plugins: Tuple[str, str]
+    *plugins: tuple[str, str]
 ):
     missing = []
     for plugin_namespace, plugin_name in plugins:

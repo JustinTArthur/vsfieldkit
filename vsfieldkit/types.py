@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
-from typing import Callable, Sequence, Union
+from typing import Callable, Union
 
 from vapoursynth import VideoFormat, VideoNode
 

@@ -12,9 +12,9 @@ References:
   refer to it.
 - FFmpeg libavformat/dv.c
 """
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Optional
 
-Decoded = Dict[str, Any]
+Decoded = dict[str, Any]
 
 _NO_INFO_BYTE = 0xFF
 
@@ -241,7 +241,7 @@ def field_rate(source_pack: bytes) -> int:
     return FIELD_RATE_50 if (source_pack[2] >> 5) & 1 else FIELD_RATE_60
 
 
-def _source(source_code: int, channel_digits: Tuple[int, int, int]):
+def _source(source_code: int, channel_digits: tuple[int, int, int]):
     if source_code == 0:
         return 'Camera'
     special = (
@@ -616,7 +616,7 @@ def decode_gain(d: bytes) -> Decoded:
 
 def _decode_grb(
     d: bytes,
-    labels: Tuple[str, str, str],
+    labels: tuple[str, str, str],
     preset_10: float,
     step_10: float,
     preset_8: float,
@@ -809,13 +809,13 @@ VAUX_SOURCE = 0x60
 
 # 13h TITLE TIME CODE isn't listed as its decoding depends on other packs.
 # See decode_timecode.
-SUBCODE_DECODERS: Dict[int, Callable[[bytes], Decoded]] = {
+SUBCODE_DECODERS: dict[int, Callable[[bytes], Decoded]] = {
     TITLE_BINARY_GROUP: decode_title_binary_group,
     0x62: decode_recording_date,
     0x63: decode_recording_time,
 }
 
-VAUX_DECODERS: Dict[int, Callable[[bytes], Decoded]] = {
+VAUX_DECODERS: dict[int, Callable[[bytes], Decoded]] = {
     VAUX_SOURCE: decode_video_source,
     0x61: decode_video_source_control,
     0x62: decode_recording_date,
@@ -836,7 +836,7 @@ VAUX_DECODERS: Dict[int, Callable[[bytes], Decoded]] = {
 
 # Only the AAUX recording timestamp is used, as a fallback for the VAUX one.
 # AAUX source packs describe the audio rather than the video frame.
-AAUX_DECODERS: Dict[int, Callable[[bytes], Decoded]] = {
+AAUX_DECODERS: dict[int, Callable[[bytes], Decoded]] = {
     0x52: decode_recording_date,
     0x53: decode_recording_time,
 }

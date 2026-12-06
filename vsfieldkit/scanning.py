@@ -1,10 +1,14 @@
-from typing import Optional
+from typing import Optional, Union
 
 from vapoursynth import ColorFamily, SampleType, VideoNode, core
 
 from vsfieldkit.types import ChromaSubsampleScanning, Factor
-from vsfieldkit.util import (assume_progressive, black_clip_from_clip,
-                             brighten, convert_format_if_needed)
+from vsfieldkit.util import (
+    assume_progressive,
+    black_clip_from_clip,
+    brighten,
+    convert_format_if_needed,
+)
 
 
 def scan_interlaced(
@@ -234,15 +238,16 @@ def _decay_old_field(
         sample_type=phosphor_fields.format.sample_type,
         bits_per_sample=phosphor_fields.format.bits_per_sample
     )
+    mask_color: Union[int, float]
     if mask_format.sample_type == SampleType.FLOAT:
-        mask_max = 1.0
-        factor = float(factor)
+        mask_color = float(factor)
     else:
         mask_max = (2 ** mask_format.bits_per_sample) - 1
+        mask_color = round(factor * mask_max)
     mask = old_fields.std.BlankClip(
         length=len(old_fields),
         format=mask_format,
-        color=round(factor * mask_max)
+        color=mask_color
     )
 
     # Chroma planes only decayed if no vertical subsampling, otherwise

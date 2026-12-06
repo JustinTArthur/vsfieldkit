@@ -1,14 +1,25 @@
+from collections.abc import Sequence
 from fractions import Fraction
 from itertools import cycle, islice
 from math import ceil, floor
-from typing import Optional, Sequence, Union
+from typing import Optional, Union
 
-from vapoursynth import (Error, FieldBased, SampleType, VideoFrame, VideoNode,
-                         core)
+from vapoursynth import (
+    Error,
+    FieldBased,
+    SampleType,
+    VideoFrame,
+    VideoNode,
+    core,
+)
 
 from vsfieldkit.kernels import resample_chroma_with_spline36
-from vsfieldkit.types import (InterlacingFilter, PulldownPattern, Resizer,
-                              VerticalTemporalKernel)
+from vsfieldkit.types import (
+    InterlacingFilter,
+    PulldownPattern,
+    Resizer,
+    VerticalTemporalKernel,
+)
 from vsfieldkit.util import assume_progressive, convert_format_if_needed
 
 _MAX_KERNEL_SIZE = 25  # std.Convolution's 1D limit; also within Expr's 26
@@ -477,7 +488,7 @@ def _interlace_field_rate_frames(
 def _pulldown_pattern_to_field_offsets(
     pattern: Sequence[int]
 ) -> Sequence[int]:
-    offsets_pattern = []
+    offsets_pattern: list[int] = []
     lapsed_duration = 0
     field_idx = 0
     for frame_duration in pattern:

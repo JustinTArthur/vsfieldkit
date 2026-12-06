@@ -1,16 +1,28 @@
 """Decorating clips with frame properties from DV DIF metadata."""
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 from warnings import warn
 
 import vapoursynth
-from vapoursynth import (MATRIX_BT470_BG, MATRIX_ST170_M, PRIMARIES_BT470_BG,
-                         PRIMARIES_ST170_M, TRANSFER_BT601, Error, VideoFrame,
-                         VideoNode)
+from vapoursynth import (
+    MATRIX_BT470_BG,
+    MATRIX_ST170_M,
+    PRIMARIES_BT470_BG,
+    PRIMARIES_ST170_M,
+    TRANSFER_BT601,
+    Error,
+    VideoFrame,
+    VideoNode,
+)
 
 from vsfieldkit.dv import packs
-from vsfieldkit.dv.dif import (DVFile, FramePacks, PathType, dct_mode_census,
-                               parse_frame)
+from vsfieldkit.dv.dif import (
+    DVFile,
+    FramePacks,
+    PathType,
+    dct_mode_census,
+    parse_frame,
+)
 
 # Internal metadata key -> (frame property name, property type)
 PROPERTIES = {
@@ -163,7 +175,7 @@ else:
 NO_INFO_PAYLOAD = b'\xff\xff\xff\xff'
 
 
-def decode_frame_metadata(frame_packs: FramePacks) -> Dict[str, Any]:
+def decode_frame_metadata(frame_packs: FramePacks) -> dict[str, Any]:
     """Decodes a frame's packs into a dict of internal metadata keys.
 
     Lower-priority sources are applied first so higher-priority ones override
@@ -174,7 +186,7 @@ def decode_frame_metadata(frame_packs: FramePacks) -> Dict[str, Any]:
     pack (drop frame is left unknown without one) and with whether a TITLE
     BINARY GROUP pack is recorded, which changes the meaning of its flags.
     """
-    record: Dict[str, Any] = {}
+    record: dict[str, Any] = {}
     source_pack = frame_packs.vaux.get(packs.VAUX_SOURCE)
     field_rate = (
         packs.field_rate(source_pack)
@@ -261,7 +273,7 @@ def annotate_dv_metadata(
         warn(
             f'DV video was found in video stream '
             f'{dv_file.video_streams_skipped + 1} of {os.fspath(dv_path)!r}, '
-            f'after earlier video streams that aren\'t DV. Make sure the clip '
+            f"after earlier video streams that aren't DV. Make sure the clip "
             f'was decoded from the same stream.'
         )
     if dv_file.num_frames != clip.num_frames:

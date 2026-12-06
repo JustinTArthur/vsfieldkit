@@ -1,6 +1,7 @@
 """Inverse telecine for DV camcorder 24p-over-60i recordings."""
+from collections.abc import Sequence
 from fractions import Fraction
-from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
+from typing import Optional, Union
 from warnings import warn
 
 from vapoursynth import Error, FieldBased, VideoFrame, VideoNode
@@ -34,7 +35,7 @@ FIT_WARNING_MIN_FIELD_BLOCKS = 2 * DETECTION_MIN_SPLIT_FIELD_BLOCKS
 
 def _pattern_parts(
     pulldown_pattern: Union[str, PulldownPattern]
-) -> List[int]:
+) -> list[int]:
     """Field counts of a pattern, or an empty list if it isn't well formed
     (colon-separated ASCII digits, surrounding whitespace allowed)."""
     if isinstance(pulldown_pattern, PulldownPattern):
@@ -75,7 +76,7 @@ def _pattern_name(pulldown_pattern: Union[str, PulldownPattern]) -> str:
 
 def _canonical_pattern(
     pulldown_pattern: Union[str, PulldownPattern]
-) -> Tuple[int, ...]:
+) -> tuple[int, ...]:
     """A key equal for patterns that describe the same cadence, however
     they're spelled (e.g. "2:3", "2:3:2:3" and "2:3:2:3:2:3:2:3")."""
     return tuple(_pattern_parts(pulldown_pattern))
@@ -83,7 +84,7 @@ def _canonical_pattern(
 
 def _pattern_field_offsets(
     pulldown_pattern: Union[str, PulldownPattern]
-) -> Tuple[int, Sequence[int]]:
+) -> tuple[int, Sequence[int]]:
     """Number of progressive frames in a whole cycle of the pattern, and the
     source field offset of each interlaced field in the cycle."""
     pattern_parts = _pattern_parts(pulldown_pattern)
@@ -100,7 +101,7 @@ def _pattern_field_offsets(
 
 def pulldown_split_frames(
     pulldown_pattern: Union[str, PulldownPattern]
-) -> Tuple[int, FrozenSet[int]]:
+) -> tuple[int, frozenset[int]]:
     """Number of interlaced frames in a cycle of the pattern and the
     positions of those whose two fields come from different progressive
     frames."""
@@ -117,7 +118,7 @@ def pulldown_split_frames(
 def pulldown_field_routes(
     pulldown_pattern: Union[str, PulldownPattern],
     tff: bool
-) -> Tuple[int, List[Tuple[int, int]]]:
+) -> tuple[int, list[tuple[int, int]]]:
     """For a pulldown pattern, determines which interlaced frames in a
     cycle should supply the top and bottom fields of each original
     progressive frame.
@@ -151,7 +152,7 @@ def pulldown_field_routes(
         ]
         if not first_field_positions or not second_field_positions:
             raise Error(
-                f'Pulldown pattern {pulldown_pattern!r} doesn\'t keep both '
+                f"Pulldown pattern {pulldown_pattern!r} doesn't keep both "
                 f'fields of every original frame.'
             )
         first_frame, second_frame = min(
@@ -175,7 +176,7 @@ CAMERA_CADENCES = ('2:3:2:3', '2:3:3:2')
 CAMERA_CYCLE_LENGTH = 5
 
 
-def _film_boundaries(pulldown_pattern) -> Tuple[int, FrozenSet[int]]:
+def _film_boundaries(pulldown_pattern) -> tuple[int, frozenset[int]]:
     """Field count of a pattern's cycle and the field positions where a new
     original frame begins."""
     _, field_offsets = _pattern_field_offsets(pulldown_pattern)
@@ -277,7 +278,7 @@ def _sampled_frame_numbers(num_frames: int) -> Sequence[int]:
 def _field_dct_means(
     clip: VideoNode,
     cycle_lengths: Sequence[int]
-) -> Dict[int, List[Optional[float]]]:
+) -> dict[int, list[Optional[float]]]:
     """Mean DVFieldDCTBlocks per frame position (frame number mod cycle
     length) over runs of frames sampled across the clip, per cycle length."""
     samples = []
@@ -309,7 +310,7 @@ def _field_dct_means(
 
 def _census_matches(
     position_means: Sequence[Optional[float]],
-    split_slots: FrozenSet[int],
+    split_slots: frozenset[int],
     cycle_position: int
 ) -> bool:
     cycle_length = len(position_means)
@@ -337,7 +338,7 @@ def detect_dv_pulldown(
     *,
     cycle_position: Optional[int] = None,
     candidates: Sequence[Union[str, PulldownPattern]] = DETECTION_CANDIDATES,
-) -> Tuple[Union[str, PulldownPattern], int]:
+) -> tuple[Union[str, PulldownPattern], int]:
     """Determines which pulldown pattern a DV camcorder recorded with, and
     the clip's position in its cycle, from the DCT mode census frame
     properties (see :py:func:`annotate_dv_metadata`).
@@ -354,11 +355,11 @@ def _detect_pulldown(
     *,
     cycle_position: Optional[int] = None,
     candidates: Sequence[Union[str, PulldownPattern]] = DETECTION_CANDIDATES,
-    means: Optional[Dict[int, List[Optional[float]]]] = None,
+    means: Optional[dict[int, list[Optional[float]]]] = None,
     camera_phase: Optional[int] = None,
     camera_phase_known: bool = False,
     warn_overruled: bool = True,
-) -> Tuple[Union[str, PulldownPattern], int]:
+) -> tuple[Union[str, PulldownPattern], int]:
     """detect_dv_pulldown, optionally reusing field DCT means (which must
     cover the candidates' cycle lengths) and the camcorder slot phase
     already gathered, and optionally without warning when the video
@@ -367,7 +368,7 @@ def _detect_pulldown(
     # and "2:3:2:3") are only considered once.
     if isinstance(candidates, (str, PulldownPattern)):
         candidates = (candidates,)
-    unique_candidates: Dict[Tuple[int, ...], Union[str, PulldownPattern]] = {}
+    unique_candidates: dict[tuple[int, ...], Union[str, PulldownPattern]] = {}
     for candidate in candidates:
         unique_candidates.setdefault(_canonical_pattern(candidate), candidate)
     if not unique_candidates:
@@ -382,7 +383,7 @@ def _detect_pulldown(
             [cycle_length for cycle_length, _ in split_frames.values()]
         )
 
-    def matches_at(phase_for: Dict) -> List[Tuple]:
+    def matches_at(phase_for: dict) -> list[tuple]:
         return [
             (candidate, phase)
             for candidate, (cycle_length, split_slots) in split_frames.items()
@@ -445,7 +446,7 @@ def _detect_pulldown(
         reason = (
             'Few or no frames were coded with field DCT, suggesting '
             'progressive video, too little motion in the sampled frames, or '
-            'an encoder that doesn\'t use field DCT.'
+            "an encoder that doesn't use field DCT."
         )
     elif min(all_means) > DETECTION_MAX_CLEAN_RATIO * max(all_means):
         reason = (
@@ -454,11 +455,11 @@ def _detect_pulldown(
         )
     elif cycle_position is not None:
         reason = (
-            f'Field DCT usage doesn\'t fit a candidate pattern at the '
+            f"Field DCT usage doesn't fit a candidate pattern at the "
             f'supplied cycle_position of {cycle_position}.'
         )
     else:
-        reason = 'Field DCT usage doesn\'t fit a candidate pattern.'
+        reason = "Field DCT usage doesn't fit a candidate pattern."
     raise Error(
         f'Could not detect a pulldown pattern from the DV compressed video. '
         f'{reason} Mean field DCT blocks by frame position: '
@@ -554,7 +555,7 @@ def _supplied_pattern_position(
             if metadata_position is not None else ''
         )
         warn(
-            f'Field DCT in the compressed video doesn\'t fit the '
+            f"Field DCT in the compressed video doesn't fit the "
             f'{_pattern_name(pulldown_pattern)} pulldown pattern at any '
             f'single position. The cadence may break within the clip, or '
             f'the video may be noisy or natively interlaced.{fallback}'
@@ -618,7 +619,7 @@ def invert_dv_telecine(
                 'cadences (2:3:2:3 and 2:3:3:2, in any rotation)'
             )
         raise Error(
-            f'Could not determine the clip\'s position in the pulldown cycle '
+            f"Could not determine the clip's position in the pulldown cycle "
             f'{reason}. Supply cycle_position instead.'
         )
     cycle_position %= interlaced_cycle_length
@@ -659,7 +660,7 @@ def invert_dv_telecine(
     woven = _reweave(top_sources, bottom_sources, tff=True)
 
     # Trim output frames that would use any padding.
-    def source_frames(n: int) -> Tuple[int, int]:
+    def source_frames(n: int) -> tuple[int, int]:
         cycle_start = (n // progressive_cycle_length) * interlaced_cycle_length
         top, bottom = routes[n % progressive_cycle_length]
         return cycle_start + top, cycle_start + bottom

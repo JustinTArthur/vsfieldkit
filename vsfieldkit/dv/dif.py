@@ -13,9 +13,9 @@ import os
 import struct
 import threading
 from collections import Counter
+from collections.abc import Sequence
 from operator import itemgetter
-from typing import (Callable, Dict, List, NamedTuple, Optional, Sequence,
-                    Tuple, Union)
+from typing import Callable, NamedTuple, Optional, Union
 
 DIF_BLOCK_SIZE = 80
 DIF_SEQUENCE_SIZE = 150 * DIF_BLOCK_SIZE  # 12,000 bytes
@@ -49,15 +49,15 @@ class FramePacks(NamedTuple):
     pack type is kept so that a payload damaged by a tape dropout doesn't
     override the intact copies.
     """
-    subcode: Dict[int, bytes]
-    vaux: Dict[int, bytes]
-    aaux: Dict[int, bytes]
-    vaux_sequence: Tuple[Tuple[int, bytes], ...]
+    subcode: dict[int, bytes]
+    vaux: dict[int, bytes]
+    aaux: dict[int, bytes]
+    vaux_sequence: tuple[tuple[int, bytes], ...]
     """VAUX packs in recorded order from the first DIF sequence carrying
     them, for multi-pack structures like TEXT HEADER + TEXT runs."""
 
 
-def _most_common(counters: Dict[int, Counter]) -> Dict[int, bytes]:
+def _most_common(counters: dict[int, Counter]) -> dict[int, bytes]:
     return {
         header: counter.most_common(1)[0][0]
         for header, counter in counters.items()
@@ -67,10 +67,10 @@ def _most_common(counters: Dict[int, Counter]) -> Dict[int, bytes]:
 def parse_frame(frame: Union[bytes, memoryview]) -> FramePacks:
     """Extract the packs from one DIF frame."""
     frame = memoryview(frame)
-    subcode_packs: Dict[int, 'Counter[bytes]'] = {}
-    vaux_packs: Dict[int, 'Counter[bytes]'] = {}
-    aaux_packs: Dict[int, 'Counter[bytes]'] = {}
-    vaux_sequence: Optional[Tuple[Tuple[int, bytes], ...]] = None
+    subcode_packs: dict[int, Counter[bytes]] = {}
+    vaux_packs: dict[int, Counter[bytes]] = {}
+    aaux_packs: dict[int, Counter[bytes]] = {}
+    vaux_sequence: Optional[tuple[tuple[int, bytes], ...]] = None
 
     for seq_start in range(0, len(frame) - DIF_SEQUENCE_SIZE + 1,
                            DIF_SEQUENCE_SIZE):
@@ -132,14 +132,14 @@ _VIDEO_BLOCKS = tuple(
 # Translation tables for counting set bits/nibbles in bulk:
 _DCT_MODE_TABLE = bytes((byte >> 6) & 1 for byte in range(256))
 _STA_TABLE = bytes(int(byte >> 4 != 0) for byte in range(256))
-_census_getters: Dict[int, Tuple[Callable, Callable]] = {}
+_census_getters: dict[int, tuple[Callable, Callable]] = {}
 
 
 def _census_getters_for(frame_size: int):
     getters = _census_getters.get(frame_size)
     if getters is None:
-        sta_offsets: List[int] = []
-        mode_offsets: List[int] = []
+        sta_offsets: list[int] = []
+        mode_offsets: list[int] = []
         for seq_start in range(0, frame_size - DIF_SEQUENCE_SIZE + 1,
                                DIF_SEQUENCE_SIZE):
             for block in _VIDEO_BLOCKS:
@@ -156,7 +156,7 @@ def _census_getters_for(frame_size: int):
     return getters
 
 
-def dct_mode_census(frame: bytes) -> Tuple[int, int]:
+def dct_mode_census(frame: bytes) -> tuple[int, int]:
     """Counts the frame's DCT blocks coded in 8-8 (frame) mode and in 2-4-8
     (field) mode, excluding macroblocks flagged with errors.
 
@@ -190,7 +190,7 @@ def dct_mode_census(frame: bytes) -> Tuple[int, int]:
 def _avi_frame_locations(
     fp,
     file_size: int
-) -> List[Tuple[List[Tuple[int, int]], int]]:
+) -> list[tuple[list[tuple[int, int]], int]]:
     """Frame locations of each candidate DV stream in a type 1 (iavs) or
     type 2 (vids) DV-AVI, including OpenDML (AVIX) extensions, by walking
     the RIFF tree.
@@ -203,10 +203,10 @@ def _avi_frame_locations(
     file. Each candidate comes with the number of its chunks skipped as
     empty, too small to hold a frame, or cut off by the end of the file.
     """
-    stream_types: List[bytes] = []
-    streams: Dict[bytes, Tuple[List[Tuple[int, int]], List[int]]] = {}
+    stream_types: list[bytes] = []
+    streams: dict[bytes, tuple[list[tuple[int, int]], list[int]]] = {}
 
-    def video_streams() -> List[bytes]:
+    def video_streams() -> list[bytes]:
         return [
             b'%02d' % idx for idx, stream_type in enumerate(stream_types)
             if stream_type in (b'iavs', b'vids')
@@ -266,7 +266,7 @@ def _avi_frame_locations(
     ]
 
 
-def _mov_frame_locations(fp, file_size: int) -> List[Tuple[int, int]]:
+def _mov_frame_locations(fp, file_size: int) -> list[tuple[int, int]]:
     """Locations of DV frames in the first DV video track of a QuickTime or
     ISO-BMFF file, from the track's sample tables."""
 
@@ -415,11 +415,11 @@ class DVFile:
         file_size = os.fstat(self._file.fileno()).st_size
 
         magic = self._file.read(12)
-        self._locations: Optional[Sequence[Tuple[int, int]]] = None
+        self._locations: Optional[Sequence[tuple[int, int]]] = None
         self.skipped_chunks = 0
         # Earlier video streams of a container that didn't hold DV.
         self.video_streams_skipped = 0
-        candidates: Optional[List[Tuple[List[Tuple[int, int]], int]]] = None
+        candidates: Optional[list[tuple[list[tuple[int, int]], int]]] = None
         if magic[:4] == b'RIFF' and magic[8:12] in (b'AVI ', b'AVIX'):
             self.container = 'avi'
             candidates = _avi_frame_locations(self._file, file_size)
@@ -470,7 +470,7 @@ class DVFile:
         else:
             self.num_frames = len(self._locations)
 
-    def _raw_dv_layout(self, file_size: int) -> Tuple[bytes, int]:
+    def _raw_dv_layout(self, file_size: int) -> tuple[bytes, int]:
         """Validates that a raw stream holds DV frames and determines their
         size, including two-channel 50 Mb/s (DVCPRO 50, SMPTE ST 314)
         frames. Returns the start of the first valid frame and the frame
@@ -488,7 +488,7 @@ class DVFile:
         if file_size < FRAME_START_SIZE:
             self._file.close()
             raise ValueError(f'{self.path!r} is too small to be DV.')
-        best: Optional[Tuple[int, bytes, int]] = None
+        best: Optional[tuple[int, bytes, int]] = None
         for channel_size in (FRAME_SIZE_525_60, FRAME_SIZE_625_50):
             is_625_50 = channel_size == FRAME_SIZE_625_50
             first_channel, second_channel = 0, 0

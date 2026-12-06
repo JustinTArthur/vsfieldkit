@@ -8,9 +8,14 @@ except ImportError:
     from vapoursynth import PresetFormat as PresetVideoFormat
 
 from vsfieldkit.types import Resizer
-from vsfieldkit.util import (CoreResizer, annotate_bobbed_fields,
-                             convert_format_if_needed, format_from_specifier,
-                             require_one_of, shift_chroma_to_luma_sited)
+from vsfieldkit.util import (
+    CoreResizer,
+    annotate_bobbed_fields,
+    convert_format_if_needed,
+    format_from_specifier,
+    require_one_of,
+    shift_chroma_to_luma_sited,
+)
 
 resample_nearest_neighbor = CoreResizer('Point')
 
@@ -39,10 +44,10 @@ def prepare_nnedi3_chroma_upsampler(
     subsampling, going from Y′CbCr 4:2:0 to Y′CbCr 4:2:2 or Y′CbCr 4:4:0 to
     Y′CbCr 4:4:4. Attempting to make any other light/color/sampling changes
     will result in an error.
-    
+
     This can use the znedi3 (CPU), nnedi3 (CPU), or nnedi3cl (GPU) plugin.
     It'll look for those plugins in that order unless nnedi3_func or
-    opencl_device is supplied. 
+    opencl_device is supplied.
     """
     require_one_of(
         ('znedi3', 'znedi3'),
@@ -76,7 +81,7 @@ def prepare_nnedi3_chroma_upsampler(
         }
     else:
         nnedi3_func = core.nnedi3cl.NNEDI3CL
-            
+
     def upsample_chroma_using_nnedi3(
         clip: VideoNode,
         format: Union[VideoFormat, PresetVideoFormat] = None,
@@ -152,11 +157,11 @@ def prepare_nnedi3_chroma_upsampler(
         )
         return chromaloc_corrected
 
-    upsample_chroma_using_nnedi3.supports_resizing = False
+    upsample_chroma_using_nnedi3.supports_resizing = False  # type: ignore[attr-defined]
     return upsample_chroma_using_nnedi3
 
 
-def _prepare_chroma_only_resampler(resampler: Resizer) -> Resizer:
+def _prepare_chroma_only_resampler(resampler: CoreResizer) -> Resizer:
     resampler_name = resampler.name.lower()
     def chroma_only_resampler(*resize_args, **resize_kwargs) -> VideoNode:
         if 'width' in resize_kwargs or 'height' in resize_kwargs:

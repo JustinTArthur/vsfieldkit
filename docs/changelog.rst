@@ -35,6 +35,8 @@ New Features
 
 Removals
 ^^^^^^^^
+* Python 3.6, 3.7, and 3.8 are no longer supported. vsfieldkit now requires
+  Python 3.9 or later.
 * :py:func:`vsfieldkit.scan_interlaced` no longer has the ``post_processing``
   and ``post_processing_blend_kernel`` options, and
   ``InterlacedScanPostProcessor`` and ``BLEND_VERTICALLY`` are gone. Do any
@@ -42,6 +44,10 @@ Removals
 
 Fixes
 ^^^^^
+* :py:func:`vsfieldkit.scan_interlaced` with ``decay_factor`` now decays
+  floating-point clips. The decay mask was rounded to 0 or 1, so a factor
+  up to 0.5 left old fields unchanged and one above 0.5 replaced them
+  outright with ``decay_base``.
 * :py:func:`vsfieldkit.telecine` with ``fpsnum`` no longer fails on the last
   frame when the new duration rounds up past the end of the original clip.
 * :py:func:`vsfieldkit.telecine` with ``fpsnum`` now honors ``dither_type``
